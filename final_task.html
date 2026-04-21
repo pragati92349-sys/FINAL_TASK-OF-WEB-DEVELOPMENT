@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartShop Pro</title>
+
+<style>
+:root{
+  --bg:#f0f2f5;
+  --text:#222;
+  --glass:rgba(255,255,255,0.2);
+  --primary:#6c63ff;
+}
+[data-theme="dark"]{
+  --bg:#0f172a;
+  --text:#eee;
+  --glass:rgba(0,0,0,0.4);
+}
+body{
+  margin:0;
+  font-family:system-ui;
+  background:linear-gradient(135deg,#6c63ff,#00c6ff);
+  color:var(--text);
+}
+
+/* Glass UI */
+.glass{
+  backdrop-filter: blur(10px);
+  background:var(--glass);
+  border-radius:15px;
+  padding:15px;
+}
+
+/* Header */
+header{
+  display:flex;
+  justify-content:space-between;
+  padding:15px;
+}
+
+/* Layout */
+.container{
+  display:grid;
+  grid-template-columns:3fr 1fr;
+  gap:20px;
+  padding:20px;
+}
+
+/* Products */
+.products{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:20px;
+}
+
+.card{
+  transition:0.3s;
+}
+.card:hover{ transform:translateY(-5px); }
+
+.card img{
+  width:100%;
+  height:150px;
+  object-fit:cover;
+  border-radius:10px;
+}
+
+button{
+  background:var(--primary);
+  border:none;
+  color:white;
+  padding:8px;
+  border-radius:6px;
+  cursor:pointer;
+}
+
+/* Cart */
+.cart-item{
+  display:flex;
+  justify-content:space-between;
+  margin:8px 0;
+}
+
+/* Auth Modal */
+.modal{
+  position:fixed;
+  inset:0;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  background:rgba(0,0,0,0.5);
+  display:none;
+}
+.modal.active{ display:flex; }
+
+input{
+  width:100%;
+  padding:10px;
+  margin:5px 0;
+  border-radius:6px;
+  border:none;
+}
+
+/* Responsive */
+@media(max-width:768px){
+  .container{ grid-template-columns:1fr; }
+}
+</style>
+</head>
+
+<body>
+
+<header class="glass">
+  <h2>🛍 SmartShop Pro</h2>
+  <div>
+    <button onclick="toggleTheme()">🌙</button>
+    <button onclick="openAuth()">👤</button>
+  </div>
+</header>
+
+<div style="padding:10px;">
+  <input id="search" placeholder="Search products...">
+</div>
+
+<div class="container">
+  <div id="products" class="products"></div>
+
+  <div class="glass">
+    <h3>Cart</h3>
+    <div id="cartItems"></div>
+    <h4 id="total"></h4>
+    <button onclick="checkout()">Checkout</button>
+    <h4>Orders</h4>
+    <div id="orders"></div>
+  </div>
+</div>
+
+<!-- AUTH MODAL -->
+<div class="modal" id="authModal">
+  <div class="glass">
+    <h3>Login / Signup</h3>
+    <input id="email" placeholder="Email">
+    <input id="password" type="password" placeholder="Password">
+    <button onclick="login()">Login</button>
+    <button onclick="signup()">Signup</button>
+  </div>
+</div>
+
+<script>
+// PRODUCTS
+const products=[
+{id:1,name:"Laptop",price:50000,img:"https://picsum.photos/200?1",cat:"tech"},
+{id:2,name:"Shoes",price:2000,img:"https://picsum.photos/200?2",cat:"fashion"},
+{id:3,name:"Watch",price:1500,img:"https://picsum.photos/200?3",cat:"fashion"},
+{id:4,name:"Phone",price:12000,img:"https://picsum.photos/200?4",cat:"tech"},
+];
+
+// STATE
+let cart=JSON.parse(localStorage.getItem("cart"))||[];
+let orders=JSON.parse(localStorage.getItem("orders"))||[];
+let user=JSON.parse(localStorage.getItem("user"))||null;
+
+// RENDER PRODUCTS
+function renderProducts(list){
+  productsDiv.innerHTML="";
+  list.forEach(p=>{
+    productsDiv.innerHTML+=`
+    <div class="glass card">
+      <img src="${p.img}" loading="lazy">
+      <h4>${p.name}</h4>
+      <p>₹${p.price}</p>
+      <button onclick="addToCart(${p.id})">Add</button>
+    </div>`;
+  });
+}
+
+// CART LOGIC
+function addToCart(id){
+  if(!user) return alert("Login first!");
+  const item=cart.find(i=>i.id===id);
+  if(item) item.qty++;
+  else cart.push({...products.find(p=>p.id===id),qty:1});
+  updateCart();
+}
+
+function updateCart(){
+  localStorage.setItem("cart",JSON.stringify(cart));
+  cartItems.innerHTML="";
+  let total=0;
+  cart.forEach((i,idx)=>{
+    total+=i.price*i.qty;
+    cartItems.innerHTML+=`
+    <div class="cart-item">
+      ${i.name} x${i.qty}
+      <button onclick="removeItem(${idx})">❌</button>
+    </div>`;
+  });
+  totalEl.innerText="Total: ₹"+total;
+}
+
+function removeItem(i){
+  cart.splice(i,1);
+  updateCart();
+}
+
+// CHECKOUT
+function checkout(){
+  if(!cart.length) return alert("Cart empty!");
+  orders.push({items:cart,date:new Date().toLocaleString()});
+  localStorage.setItem("orders",JSON.stringify(orders));
+  cart=[];
+  updateCart();
+  renderOrders();
+  alert("Payment Successful!");
+}
+
+// ORDERS
+function renderOrders(){
+  ordersDiv.innerHTML="";
+  orders.forEach(o=>{
+    ordersDiv.innerHTML+=`
+    <div>${o.date} (${o.items.length} items)</div>`;
+  });
+}
+
+// AUTH
+function openAuth(){
+  authModal.classList.add("active");
+}
+function login(){
+  user={email:email.value};
+  localStorage.setItem("user",JSON.stringify(user));
+  authModal.classList.remove("active");
+}
+function signup(){ login(); }
+
+// SEARCH (debounce)
+let t;
+search.oninput=e=>{
+  clearTimeout(t);
+  t=setTimeout(()=>{
+    const val=e.target.value.toLowerCase();
+    renderProducts(products.filter(p=>p.name.toLowerCase().includes(val)));
+  },300);
+};
+
+// THEME
+function toggleTheme(){
+  const html=document.documentElement;
+  const theme=html.dataset.theme==="dark"?"light":"dark";
+  html.dataset.theme=theme;
+  localStorage.setItem("theme",theme);
+}
+
+// INIT
+const productsDiv=document.getElementById("products");
+const cartItems=document.getElementById("cartItems");
+const totalEl=document.getElementById("total");
+const ordersDiv=document.getElementById("orders");
+const authModal=document.getElementById("authModal");
+
+document.documentElement.dataset.theme=localStorage.getItem("theme")||"light";
+
+renderProducts(products);
+updateCart();
+renderOrders();
+</script>
+
+</body>
+</html>
